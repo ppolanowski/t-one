@@ -8,39 +8,46 @@ const DEMO = !!document.querySelector('meta[name=podglad]');
 
 /* ---------- Lupa na pierwszym plakacie ---------- */
 const plakat = $('plakat'), szklo = $('szklo'), wnetrze = szklo.querySelector('.wnetrze');
-const lupa = { x: 0, y: 0, tx: 0, ty: 0, raf: 0 };
-const postaw = () => {
-  const r = szklo.offsetWidth / 2, { x, y } = lupa;
-  szklo.style.transform = `translate(${x - r}px,${y - r}px)`;
-  wnetrze.style.transformOrigin = `${x}px ${y}px`;
-  wnetrze.style.transform = `translate(${r - x}px,${r - y}px) scale(1.25)`;
-};
-const ruch = () => {
-  lupa.x += (lupa.tx - lupa.x) * .11; lupa.y += (lupa.ty - lupa.y) * .11;
-  postaw();
-  lupa.raf = Math.hypot(lupa.tx - lupa.x, lupa.ty - lupa.y) > .3 ? requestAnimationFrame(ruch) : 0;
-};
-// punkt podany jako część szerokości i wysokości auta
-const cel = (fx, fy) => {
-  const c = plakat.querySelector('.auto'), k = (v, a, b) => Math.min(b, Math.max(a, v));
-  lupa.tx = k(c.offsetLeft + c.offsetWidth * k(fx, .06, .94), 30, plakat.offsetWidth - 30);
-  lupa.ty = c.offsetTop + c.offsetHeight * k(fy, .2, .82);
-};
-const wymiar = () => { wnetrze.style.width = plakat.offsetWidth + 'px'; wnetrze.style.height = plakat.offsetHeight + 'px'; };
+const auto = plakat.querySelector('.auto');
 const wezLupe = async () => {
-  szklo.querySelectorAll('img').forEach(i => { if (i.dataset.srcset) i.srcset = i.dataset.srcset; else i.src = i.dataset.src; });
-  await Promise.all([...szklo.querySelectorAll('img')].map(i => i.decode())).catch(() => {});
-  const dom = innerWidth < 600 ? [.78, .43] : [.6, .58];
-  wymiar(); cel(...dom);
-  if (calm) { lupa.x = lupa.tx; lupa.y = lupa.ty; } else { lupa.x = plakat.offsetWidth + szklo.offsetWidth * .6; lupa.y = lupa.ty - 120; }
-  postaw(); szklo.classList.add('jest');
-  if (!calm) lupa.raf = requestAnimationFrame(ruch);
-  addEventListener('resize', () => { wymiar(); cel(...dom); lupa.x = lupa.tx; lupa.y = lupa.ty; postaw(); });
-  plakat.parentElement.addEventListener('pointermove', e => {
-    const c = plakat.querySelector('.auto').getBoundingClientRect();
-    if (e.clientY < c.top - 60) return;
-    cel((e.clientX - c.left) / c.width, (e.clientY - c.top) / c.height);
-    if (calm) { lupa.x = lupa.tx; lupa.y = lupa.ty; postaw(); } else lupa.raf ||= requestAnimationFrame(ruch);
+  const images = [...szklo.querySelectorAll('img')];
+  for (const i of images) {
+    if (i.dataset.srcset) i.srcset = i.dataset.srcset;
+    else i.src = i.dataset.src;
+  }
+  await Promise.allSettled([...images.map(i => i.decode()), ...auto.getAnimations().map(a => a.finished)]);
+  if (images.some(i => !i.naturalWidth)) return;
+  let elapsed = calm ? Infinity : 0;
+  const draw = () => {
+    const mobile = innerWidth < 600, r = szklo.offsetWidth / 2;
+    const x0 = auto.offsetLeft, y0 = auto.offsetTop, w = auto.offsetWidth, h = auto.offsetHeight;
+    // Wjazd lupy, przednie nadkole, próg, powrót do ogniska rdzy.
+    const route = [ [0,plakat.offsetWidth + 1.4*r,y0-r],
+      [760,x0+w*.78,y0+h*.45], [1040,x0+w*.78,y0+h*.45],
+      [2540,x0+w*(mobile ? .46 : .31),y0+h*.64],
+      [3730,x0+w*(mobile ? .78 : .60),y0+h*(mobile ? .43 : .58)] ];
+    const j = route.findIndex(p => p[0] > elapsed);
+    let [,x,y] = route.at(-1);
+    if (j > 0) {
+      const [t,a,b] = route[j-1], [end,c,d] = route[j];
+      const u = (elapsed-t)/(end-t), f = u*u*(3-2*u);
+      x = a+(c-a)*f; y = b+(d-b)*f - h*.06*Math.sin(Math.PI*f);
+    }
+    szklo.style.transform = `translate(${x-r}px,${y-r}px)`;
+    wnetrze.style.transform = `translate(${r-1.25*x}px,${r-1.25*y}px) scale(1.25)`;
+    return j > 0;
+  };
+  const resize = () => {
+    wnetrze.style.width = plakat.offsetWidth+'px';
+    wnetrze.style.height = plakat.offsetHeight+'px';
+    draw();
+  };
+  resize(); addEventListener('resize',resize);
+  szklo.classList.add('jest');
+  const start = performance.now();
+  if (!calm) requestAnimationFrame(function frame(now) {
+    elapsed = Math.max(0,now-start);
+    if (draw()) requestAnimationFrame(frame);
   });
 };
 
@@ -61,7 +68,7 @@ const wybierz = () => {
 };
 addEventListener('load', () => {
   document.documentElement.classList.add('mat');
-  setTimeout(wezLupe, 150);
+  wezLupe();
   if (innerWidth > 900) {
     new IntersectionObserver((e, o) => { if (e[0].isIntersecting) { o.disconnect(); partie.forEach((p, i) => { p.src = rows[i].querySelector('img').getAttribute('src'); p.loading = 'eager'; }); } }, { rootMargin: '900px' }).observe(list);
   }
