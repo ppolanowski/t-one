@@ -185,6 +185,8 @@ $('next').onclick = () => move(1);
 /* ---------- Łączność z api.php ---------- */
 const demoStore = { get: () => { try { return JSON.parse(localStorage.tone || '{}'); } catch { return {}; } }, set: v => { try { localStorage.tone = JSON.stringify(v); } catch {} } };
 const api = async (action, body) => {
+  // GitHub Pages: formularze przygotowują wiadomość wyłącznie lokalnie.
+  if (!DEMO) throw new Error('Tryb statyczny');
   if (DEMO) {
     const s = demoStore.get();
     if (action === 'terminy') return { zajete: s, zamkniete: [] };
