@@ -235,10 +235,8 @@ const leaf = () => {
   if (time) writeTime(label,time);
   if (!old) return;
   if (calm || !old.animate) { old.remove(); return; }
-  // Keep the perforated stub on the binding and bend the ink with the paper.
-  const edge=Array.from({length:121},(_,i)=>[100*i/120,16+Math.random()*7]);
-  box.style.setProperty('--rip',`polygon(0 0,${edge.map(([x,y])=>`${x}% ${y-12}px`).join(',')},100% 0)`);
-  box.classList.add('has-edge');
+  // Only the departing sheet tears, starting at its right corner.
+  const edge=Array.from({length:121},(_,i)=>[100*i/120,17+Math.random()*4]);
   old.querySelector('.ballpoint')?.remove();
   const sheet=el('div',{className:'torn'}), ink=old.querySelector('canvas');
   const width=old.offsetWidth, count=15, step=width/count;
@@ -249,7 +247,9 @@ const leaf = () => {
     const top=edge.slice(i*8,i*8+9).map(([x,y])=>`${x}% ${y}px`);
     strip.style.clipPath=`polygon(${top.join(',')},${(i+1)*step+1.6}px ${edge[i*8+8][1]}px,${(i+1)*step+1.6}px 100%,${i*step}px 100%)`;
     strip.style.transformOrigin=`${i*step}px 20px`;
-    sheet.append(strip); strips.push(strip);
+    const cut=strip.style.clipPath;
+    strip.style.clipPath=`inset(12px ${width-(i+1)*step-1}px 0 ${i*step}px)`;
+    sheet.append(strip); strips.push({strip,cut,loose:false});
   }
   box.append(sheet);
   const start=performance.now();
@@ -257,15 +257,21 @@ const leaf = () => {
     if (!sheet.isConnected) return;
     const t=Math.max(0,Math.min(1,(now-start)/800));
     if (t===1) { sheet.remove(); return; }
+    const front=t/.59, fall=Math.max(0,(t-.59)/.41);
     let x=0,y=0;
     for (let i=0;i<count;i++) {
-      const u=(i+.5)/count;
-      const bend=Math.max(0,Math.min(1,(t*1.65+u-.95)*1.5));
-      const dx=1-.86*bend*bend, dy=.12*Math.sin(bend*Math.PI);
-      strips[i].style.transform=`matrix(${dx},${dy},0,1,${x-i*step},${y})`;
+      const part=strips[i], bend=Math.max(0,Math.min(1,(front+i/count-1)*1.6));
+      if (!bend) { x=(i+1)*step; continue; }
+      if (!part.loose) {
+        part.strip.style.clipPath=part.cut;
+        part.strip.classList.add('loose');
+        part.loose=true;
+      }
+      const dx=1-.76*bend*bend, dy=.28*Math.sin(bend*Math.PI)+.09*bend;
+      part.strip.style.transform=`matrix(${dx},${dy},0,1,${x-i*step},${y})`;
       x+=step*dx; y+=step*dy;
     }
-    sheet.style.transform=`translate(${-9*t*t}%,${145*t*t*t}%) rotate(${14*t*t}deg) skewX(${-9*t}deg)`;
+    sheet.style.transform=fall ? `translate(${-12*fall}%,${145*fall*fall}%) rotate(${14*fall}deg)` : 'none';
     requestAnimationFrame(curl);
   }
   curl(start);

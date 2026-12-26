@@ -200,11 +200,10 @@ section[id]{scroll-margin-top:calc(var(--o3) - var(--sekcja))}
 .leaf canvas{display:block;width:100%;position:absolute}
 .ballpoint{position:absolute;width:18px;height:94px;background:url(pioro.svg) center/contain no-repeat;transform-origin:50% 100%;transform:translate(-50%,-100%) rotate(20deg);filter:drop-shadow(3px 4px 2px #24160355)}
 .leaf::after{content:"";position:absolute;inset:18px 0 auto;height:2px;background:repeating-linear-gradient(90deg,#897d6859 0 4px,transparent 4px 8px)}
-.leafs.has-edge::after{content:"";position:absolute;inset:12px 0 auto;height:14px;clip-path:var(--rip);background:linear-gradient(#dad7cf,#fffef9 40%,#aaa497 62%,#736d61);z-index:3}
 .torn{position:absolute;inset:0 0 7px;z-index:2;transform-origin:0 20px;filter:drop-shadow(1px 5px 4px #27190855)}
 .torn .leaf{bottom:0;box-shadow:none;will-change:transform}
 .torn .leaf::before{display:none}
-.torn .leaf::after{inset:0;height:auto;background:linear-gradient(100deg,transparent 30%,#43382b38 45%,#fff9 51%,transparent 65%);background-size:230% 100%;animation:foldPaper .8s both}
+.torn .leaf.loose::after{inset:0;height:auto;background:linear-gradient(100deg,transparent 30%,#43382b38 45%,#fff9 51%,transparent 65%);background-size:230% 100%;animation:foldPaper .36s both}
 @keyframes foldPaper{from{background-position:0 0}to{background-position:100% 0}}
 .leaf.sun b,.leaf.sun span:first-child{color:var(--rdza)}
 .stamp{position:absolute;left:50%;top:50%;z-index:4;font:900 var(--t2)/1 var(--fp);color:var(--rdza);border:.09em solid;padding:.1em .28em .14em;transform:translate(-50%,-50%) rotate(-12deg);background:#f3f2efe8;animation:stempel .34s cubic-bezier(.3,0,.4,1) both}
