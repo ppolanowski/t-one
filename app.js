@@ -131,18 +131,95 @@ const slotsFor = d => {
 };
 const free = d => d <= add(nowPL(), cfg.dniNaprzod) && slotsFor(d).some(s => s[1]);
 
+// Trasy kulki długopisu, oddzielne pociągnięcia po podniesieniu ręki.
+const digits = [
+ ['M17 3 C9 -3 -1 23 3 30 C9 41 25 6 17 2 Q14 0 11 5'],
+ ['M3 13 Q13 6 17 1 Q13 15 9 33'],
+ ['M2 10 C11 -4 26 0 14 14 Q9 21 1 30 Q11 27 21 31'],
+ ['M2 7 C19 -3 26 1 8 15 C31 11 11 41 0 29'],
+ ['M15 0 L1 21 L22 18','M17 10 L12 33'],
+ ['M20 2 L7 4 L3 16 C26 3 19 36 0 30'],
+ ['M20 1 C8 5 -4 33 6 32 C19 32 23 9 5 19'],
+ ['M2 5 L21 2 Q11 17 7 33','M5 18 L18 17'],
+ ['M15 15 C32 -9 0 1 8 12 C32 35 -7 39 4 23 Q7 19 16 14'],
+ ['M19 6 C17 -7 0 9 4 16 Q10 23 19 5 Q15 27 3 34']
+];
+const writeTime = (label, value) => {
+  const canvas = el('canvas', {width: 480, height: 180});
+  const ctx = canvas.getContext('2d');
+  if (!ctx) return;
+  canvas.dataset.time = value;
+  label.replaceChildren(canvas);
+  ctx.scale(3,3);
+  const points = [];
+  let tick = 0;
+  [...value].forEach((ch,i) => {
+    const strokes = ch === ':' ? ['M6 11 l-1 1.6','M3 24 l-1 1.7'] : digits[ch];
+    for (const stroke of strokes) {
+      const path = document.createElementNS('http://www.w3.org/2000/svg','path');
+      path.setAttribute('d',stroke);
+      const n = Math.ceil(path.getTotalLength()*2);
+      for (let j=0;j<=n;j++) {
+        const p = path.getPointAtLength(j/2), f = j/n;
+        const x = [14,45,75,89,119][i]+p.x+(i%2 ? .045 : -.02)*p.y;
+        const y = 12+[1,-1,0,1,0][i]+p.y*(i%2 ? 1.05 : 1);
+        tick += 1.18 + .6*Math.cos(6.28*f);
+        points.push({x,y,tick,r: .76+.38*Math.sin(Math.PI*f)+.09*Math.sin(j*.21+i)+(ch===':'?.5:0)});
+      }
+      tick += 52;
+    }
+  });
+  const pen = el('i',{className:'ballpoint'});
+  if (!calm) label.append(pen);
+  let k=0;
+  const start = performance.now();
+  function frame(now) {
+    if (!canvas.isConnected || canvas.closest('.torn')) { pen.remove(); return; }
+    const t = calm ? tick : Math.max(0,now-start)*tick/1080;
+    while (k<points.length && points[k].tick<=t) {
+      const {x,y,r} = points[k++];
+      ctx.fillStyle = `rgba(18,50,146,${.35+.19*Math.sin(k*.67)**2})`;
+      ctx.beginPath(); ctx.arc(x,y,r,0,Math.PI*2); ctx.fill();
+    }
+    if (k===points.length) { pen.remove(); return; }
+    const a=points[Math.max(0,k-1)], b=points[k];
+    const f=k ? (t-a.tick)/(b.tick-a.tick) : 0;
+    const lift=b.tick-a.tick>10 ? 6*Math.sin(f*Math.PI) : 0;
+    pen.style.left=`${(a.x+(b.x-a.x)*f)/1.6}%`;
+    pen.style.top=`${(a.y+(b.y-a.y)*f-lift)/.6}%`;
+    requestAnimationFrame(frame);
+  }
+  frame(start);
+};
 const leaf = () => {
-  const d = date ? day(date) : nowPL();
+  const d = date ? day(date) : nowPL(), box = $('leafs');
+  const old = box.firstElementChild;
+  if (old?.dataset.d === iso(d)) {
+    const label=old.querySelector('em');
+    if (time && label.querySelector('canvas')?.dataset.time !== time) writeTime(label,time);
+    if (!time) label.textContent='wybierz godzinę';
+    return;
+  }
+  box.querySelector('.torn')?.remove();
+  const label=el('em',{textContent:time || 'wybierz godzinę'});
   const l = el('div', { className: 'leaf' + (d.getDay() === 0 || holiday(d) ? ' sun' : '') },
-    el('span', { textContent: DNI[d.getDay()] }), el('b', { textContent: d.getDate() }), el('span', { textContent: `${MIESD[d.getMonth()]} ${d.getFullYear()}` }),
-    el('em', { textContent: time ? `godz. ${time}` : 'wybierz godzinę' }));
+    el('span', { textContent: DNI[d.getDay()] }), el('b', { textContent: d.getDate() }), el('span', { textContent: `${MIESD[d.getMonth()]} ${d.getFullYear()}` }), label);
   l.dataset.d = iso(d);
-  const old = $('leafs').lastElementChild;
-  $('leafs').prepend(l);
+  box.prepend(l);
+  if (time) writeTime(label,time);
   if (!old) return;
-  if (calm || old.dataset.d === l.dataset.d) { old.remove(); return; }
-  [...$('leafs').children].slice(2).forEach(x => x.remove());
-  old.animate([{ transform: 'none' }, { transform: 'rotate(7deg) translateY(4%)', offset: .3, opacity: 1 }, { transform: 'rotate(26deg) translate(20%,84%)', offset: .8, opacity: 1 }, { transform: 'rotate(34deg) translate(28%,120%)', opacity: 0 }], { duration: 620, easing: 'cubic-bezier(.45,0,.8,.6)' }).finished.then(() => old.remove(), () => {});
+  if (calm || !old.animate) { old.remove(); return; }
+  old.classList.add('torn');
+  const edge = Array.from({length:81},(_,i)=>`${i*1.25}% ${17+Math.random()*5}px`);
+  old.style.clipPath=`polygon(${edge.join(',')},100% 100%,0 100%)`;
+  const anim = old.animate([
+    {transform:'none'},
+    {transform:'perspective(650px) rotate(4deg) rotateX(-9deg) skewY(2deg)',offset:.22},
+    {transform:'perspective(650px) translate(-2%,9%) rotate(13deg) rotateX(-29deg)',offset:.46},
+    {transform:'perspective(650px) translate(-6%,48%) rotate(19deg) rotateX(-48deg)',opacity:1,offset:.73},
+    {transform:'perspective(650px) translate(-13%,114%) rotate(28deg) rotateX(-65deg)',opacity:0}
+  ],{duration:720,fill:'forwards'});
+  anim.onfinish = anim.oncancel = () => old.remove();
 };
 
 const drawSlots = () => {
