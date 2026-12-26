@@ -179,8 +179,14 @@ const writeTime = (label, value) => {
   const pen = el('i',{className:'ballpoint'});
   if (!calm) label.append(pen);
   let k=0;
-  const start = performance.now();
+  const liftPen = direction => pen.animate([
+    {transform:'translate(-50%,-100%) rotate(20deg)'},
+    {transform:'translate(-50%,-100%) translate(3px,-9px) rotate(25deg)',opacity:1,offset:.36},
+    {transform:'translate(-50%,-100%) translate(43px,-36px) rotate(42deg)',opacity:0}
+  ],{duration:450,easing:'ease-in',direction,fill:'both'});
+  let start;
   function frame(now) {
+    start ??= now;
     if (!canvas.isConnected || canvas.closest('.torn')) { pen.remove(); return; }
     const t = calm ? tick : Math.max(0,now-start)*tick/1080;
     while (k<points.length && points[k].tick<=t) {
@@ -193,11 +199,7 @@ const writeTime = (label, value) => {
       const tip=points[k-1];
       pen.style.left=`${tip.x/1.6}%`;
       pen.style.top=`${tip.y/.6}%`;
-      const exit=pen.animate([
-        {transform:'translate(-50%,-100%) rotate(20deg)'},
-        {transform:'translate(-50%,-100%) translate(3px,-9px) rotate(25deg)',opacity:1,offset:.36},
-        {transform:'translate(-50%,-100%) translate(43px,-36px) rotate(42deg)',opacity:0}
-      ],{duration:450,easing:'ease-in',fill:'forwards'});
+      const exit=liftPen('normal');
       exit.onfinish=exit.oncancel=()=>pen.remove();
       return;
     }
@@ -208,7 +210,12 @@ const writeTime = (label, value) => {
     pen.style.top=`${(a.y+(b.y-a.y)*f-lift)/.6}%`;
     requestAnimationFrame(frame);
   }
-  frame(start);
+  if (!calm && pen.animate) {
+    pen.style.left=`${points[0].x/1.6}%`;
+    pen.style.top=`${points[0].y/.6}%`;
+    const entry=liftPen('reverse');
+    entry.onfinish=()=>{ entry.cancel(); frame(performance.now()); };
+  } else frame(performance.now());
 };
 const leaf = () => {
   const d = date ? day(date) : nowPL(), box = $('leafs');
