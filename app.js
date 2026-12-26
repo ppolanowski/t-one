@@ -181,7 +181,19 @@ const writeTime = (label, value) => {
       ctx.fillStyle = `rgba(0,0,0,${.35+.19*Math.sin(k*.67)**2})`;
       ctx.beginPath(); ctx.arc(x,y,r,0,Math.PI*2); ctx.fill();
     }
-    if (k===points.length) { pen.remove(); return; }
+    if (k===points.length) {
+      if (!pen.isConnected || !pen.animate) { pen.remove(); return; }
+      const tip=points[k-1];
+      pen.style.left=`${tip.x/1.6}%`;
+      pen.style.top=`${tip.y/.6}%`;
+      const exit=pen.animate([
+        {transform:'translate(-50%,-100%) rotate(20deg)'},
+        {transform:'translate(-50%,-100%) translate(3px,-9px) rotate(25deg)',opacity:1,offset:.36},
+        {transform:'translate(-50%,-100%) translate(43px,-36px) rotate(42deg)',opacity:0}
+      ],{duration:450,easing:'ease-in',fill:'forwards'});
+      exit.onfinish=exit.oncancel=()=>pen.remove();
+      return;
+    }
     const a=points[Math.max(0,k-1)], b=points[k];
     const f=k ? (t-a.tick)/(b.tick-a.tick) : 0;
     const lift=b.tick-a.tick>10 ? 6*Math.sin(f*Math.PI) : 0;
@@ -209,17 +221,40 @@ const leaf = () => {
   if (time) writeTime(label,time);
   if (!old) return;
   if (calm || !old.animate) { old.remove(); return; }
-  old.classList.add('torn');
-  const edge = Array.from({length:81},(_,i)=>`${i*1.25}% ${17+Math.random()*5}px`);
-  old.style.clipPath=`polygon(${edge.join(',')},100% 100%,0 100%)`;
-  const anim = old.animate([
-    {transform:'none'},
-    {transform:'perspective(650px) rotate(4deg) rotateX(-9deg) skewY(2deg)',offset:.22},
-    {transform:'perspective(650px) translate(-2%,9%) rotate(13deg) rotateX(-29deg)',offset:.46},
-    {transform:'perspective(650px) translate(-6%,48%) rotate(19deg) rotateX(-48deg)',opacity:1,offset:.73},
-    {transform:'perspective(650px) translate(-13%,114%) rotate(28deg) rotateX(-65deg)',opacity:0}
-  ],{duration:720,fill:'forwards'});
-  anim.onfinish = anim.oncancel = () => old.remove();
+  // Keep the perforated stub on the binding and bend the ink with the paper.
+  const edge=Array.from({length:121},(_,i)=>[100*i/120,16+Math.random()*7]);
+  box.style.setProperty('--rip',`polygon(0 0,${edge.map(([x,y])=>`${x}% ${y-12}px`).join(',')},100% 0)`);
+  box.classList.add('has-edge');
+  old.querySelector('.ballpoint')?.remove();
+  const sheet=el('div',{className:'torn'}), ink=old.querySelector('canvas');
+  const width=old.offsetWidth, count=15, step=width/count;
+  const strips=[];
+  for(let i=0;i<count;i++) {
+    const strip=i ? old.cloneNode(true) : old;
+    if (i && ink) strip.querySelector('canvas').getContext('2d').drawImage(ink,0,0);
+    const top=edge.slice(i*8,i*8+9).map(([x,y])=>`${x}% ${y}px`);
+    strip.style.clipPath=`polygon(${top.join(',')},${(i+1)*step+1.6}px ${edge[i*8+8][1]}px,${(i+1)*step+1.6}px 100%,${i*step}px 100%)`;
+    strip.style.transformOrigin=`${i*step}px 20px`;
+    sheet.append(strip); strips.push(strip);
+  }
+  box.append(sheet);
+  const start=performance.now();
+  function curl(now) {
+    if (!sheet.isConnected) return;
+    const t=Math.max(0,Math.min(1,(now-start)/800));
+    if (t===1) { sheet.remove(); return; }
+    let x=0,y=0;
+    for (let i=0;i<count;i++) {
+      const u=(i+.5)/count;
+      const bend=Math.max(0,Math.min(1,(t*1.65+u-.95)*1.5));
+      const dx=1-.86*bend*bend, dy=.12*Math.sin(bend*Math.PI);
+      strips[i].style.transform=`matrix(${dx},${dy},0,1,${x-i*step},${y})`;
+      x+=step*dx; y+=step*dy;
+    }
+    sheet.style.transform=`translate(${-9*t*t}%,${145*t*t*t}%) rotate(${14*t*t}deg) skewX(${-9*t}deg)`;
+    requestAnimationFrame(curl);
+  }
+  curl(start);
 };
 
 const drawSlots = () => {
