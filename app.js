@@ -303,8 +303,13 @@ requestAnimationFrame(() => setTimeout(() => {
   // wejście prosto na #sekcję: najpierw prawdziwe wysokości, potem ustawienie przy nagłówku
   const cel = location.hash && $(location.hash.slice(1));
   document.querySelectorAll('section').forEach((s, i) => cel ? s.classList.add('ready') : setTimeout(() => s.classList.add('ready'), i * 20));
-  if (cel) document.fonts.ready.then(() => cel.scrollIntoView({ behavior: 'instant' }));
   startCal(); status();
+  const initialHash = location.hash;
+  const loaded = document.readyState === 'complete' ? Promise.resolve() : new Promise(resolve => window.addEventListener('load', resolve, {once:true}));
+  Promise.all([loaded, document.fonts.ready]).then(() => requestAnimationFrame(() => {
+    if (cel && location.hash === initialHash && Math.abs(cel.getBoundingClientRect().top) < innerHeight) cel.scrollIntoView({behavior:'instant'});
+    document.documentElement.classList.add('nav-ready');
+  }));
   Promise.allSettled([fetch('godziny.json').then(r => r.json()).then(c => { cfg = { ...cfg, ...c }; }), loadBusy()]).then(() => { if (!booked) { const t = time; startCal(); if (t && slotsFor(day(date)).some(s => s[0] === t && s[1])) { time = t; drawSlots(); leaf(); } } status(); });
 }));
 }

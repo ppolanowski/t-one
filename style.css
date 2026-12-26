@@ -20,7 +20,8 @@
   --pasek:72px}
 *{box-sizing:border-box;margin:0}
 [hidden]{display:none!important}
-html{scroll-behavior:smooth;scroll-padding-top:var(--pasek);-webkit-text-size-adjust:100%}
+html{scroll-padding-top:var(--pasek);-webkit-text-size-adjust:100%}
+@media (prefers-reduced-motion:no-preference){html.nav-ready{scroll-behavior:smooth}}
 body{background:var(--papier);color:var(--tusz);font:400 1.125rem/1.55 var(--fd);overflow-x:clip}
 img,svg{display:block;max-width:100%;height:auto}
 h1,h2,h3,.haslo{font-family:var(--fp);font-weight:900;line-height:.92;letter-spacing:-.003em;text-wrap:balance}
