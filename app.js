@@ -178,7 +178,7 @@ const writeTime = (label, value) => {
     const t = calm ? tick : Math.max(0,now-start)*tick/1080;
     while (k<points.length && points[k].tick<=t) {
       const {x,y,r} = points[k++];
-      ctx.fillStyle = `rgba(18,50,146,${.35+.19*Math.sin(k*.67)**2})`;
+      ctx.fillStyle = `rgba(0,0,0,${.35+.19*Math.sin(k*.67)**2})`;
       ctx.beginPath(); ctx.arc(x,y,r,0,Math.PI*2); ctx.fill();
     }
     if (k===points.length) { pen.remove(); return; }
